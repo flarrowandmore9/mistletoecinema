@@ -1,83 +1,196 @@
-import { useState, type FormEvent } from 'react';
-import { X } from 'lucide-react';
-import { useAuth } from '@/context/AuthContext';
+import React, { useState } from 'react';
+import { Eye, EyeOff, LogOut, X } from 'lucide-react';
+import { UserAccount } from '@/types/media';
 
-type AuthModalProps = {
+interface AuthModalProps {
+  isOpen: boolean;
+  darkMode: boolean;
+  currentUser: UserAccount | null;
   onClose: () => void;
-};
+  onLoginAsAdmin: () => void;
+  onLoginAsUser: (name: string) => void;
+  onLogout: () => void;
+}
 
-const GENERIC_ERROR = 'No hemos podido completar la operación. Revisa los datos e inténtalo de nuevo.';
+export const AuthModal: React.FC<AuthModalProps> = ({
+  isOpen,
+  darkMode,
+  currentUser,
+  onClose,
+  onLoginAsAdmin,
+  onLoginAsUser,
+  onLogout,
+}) => {
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
-export default function AuthModal({ onClose }: AuthModalProps) {
-  const { signIn, signUp } = useAuth();
-  const [tab, setTab] = useState<'login' | 'register'>('login');
-  const [error, setError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  if (!isOpen) return null;
 
-  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    const email = String(form.get('email') ?? '').trim();
-    const password = String(form.get('password') ?? '');
+    const cleanEmail = email.trim().toLowerCase();
+    const isAdminEmail =
+      cleanEmail === 'flarrowandmoreweb@gmail.com' ||
+      cleanEmail === 'admin@mistletoehearth.app';
 
-    if (!email || password.length < 6) {
-      setError('Introduce un correo válido y una contraseña de al menos 6 caracteres.');
-      return;
-    }
-
-    setSubmitting(true);
-    setError('');
-    const ok = tab === 'login' ? await signIn(email, password) : await signUp(email, password);
-    setSubmitting(false);
-
-    if (ok) {
-      onClose();
+    if (isAdminEmail) {
+      onLoginAsAdmin();
     } else {
-      setError(GENERIC_ERROR);
+      const displayName =
+        name.trim() || (cleanEmail ? cleanEmail.split('@')[0] : 'Usuario');
+      onLoginAsUser(displayName);
     }
+    setName('');
+    setEmail('');
+    setPassword('');
+    onClose();
   };
 
-  const tabClass = (active: boolean) =>
-    `font-serif-title text-lg font-bold pb-1 transition-colors ${
-      active
-        ? 'border-b-2 border-[#184E3A] text-[#184E3A] dark:text-[#E3D4A3]'
-        : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
-    }`;
-
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 font-sans-body">
-      <div className="bg-white dark:bg-[#18201C] rounded-3xl max-w-sm w-full p-6 shadow-2xl relative text-xs font-bold space-y-4">
-        <button onClick={onClose} aria-label="Cerrar" className="absolute top-4 right-4 text-slate-400">
-          <X className="w-5 h-5" />
-        </button>
-
-        <div className="flex border-b pb-2 gap-4">
-          <button type="button" onClick={() => { setTab('login'); setError(''); }} className={tabClass(tab === 'login')}>
-            Iniciar Sesión
-          </button>
-          <button type="button" onClick={() => { setTab('register'); setError(''); }} className={tabClass(tab === 'register')}>
-            Crear Cuenta
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className={`w-full max-w-md rounded-3xl border p-6 space-y-4 shadow-2xl ${
+          darkMode
+            ? 'bg-[#16201B] border-[#27362E] text-[#EFECE6]'
+            : 'bg-white border-[#E9E2D5] text-[#1E2923]'
+        }`}
+      >
+        <div className="flex items-center justify-between">
+          <h3 className="font-serif-title text-2xl font-bold">
+            {currentUser
+              ? 'Sesión activa'
+              : mode === 'login'
+              ? 'Iniciar sesión'
+              : 'Crear cuenta'}
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-full hover:bg-black/10"
+          >
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        {error && <p role="alert" className="text-red-500 text-xs">{error}</p>}
-
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <div>
-            <label htmlFor="auth-email" className="block mb-1 text-slate-500">Correo Electrónico</label>
-            <input id="auth-email" type="email" name="email" required autoComplete="email" placeholder="tu@email.com" className="w-full p-2.5 rounded-full border dark:bg-[#121815]" />
+        {currentUser ? (
+          <div className="space-y-4">
+            <p className="text-sm">
+              Conectado como <strong>{currentUser.name}</strong>{' '}
+              {currentUser.isAdmin ? '(Administradora)' : '(Usuario)'}.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                onLogout();
+                onClose();
+              }}
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-red-600 text-white text-xs font-bold"
+            >
+              <LogOut className="w-4 h-4" /> Cerrar sesión
+            </button>
           </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 rounded-xl bg-black/5 dark:bg-white/10 p-1 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setMode('login')}
+                className={`py-2 rounded-lg transition-colors ${
+                  mode === 'login'
+                    ? darkMode
+                      ? 'bg-[#16201B] text-white shadow-2xs'
+                      : 'bg-white text-[#1E2923] shadow-2xs'
+                    : 'text-slate-500'
+                }`}
+              >
+                Iniciar sesión
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('register')}
+                className={`py-2 rounded-lg transition-colors ${
+                  mode === 'register'
+                    ? darkMode
+                      ? 'bg-[#16201B] text-white shadow-2xs'
+                      : 'bg-white text-[#1E2923] shadow-2xs'
+                    : 'text-slate-500'
+                }`}
+              >
+                Crear cuenta
+              </button>
+            </div>
 
-          <div>
-            <label htmlFor="auth-password" className="block mb-1 text-slate-500">Contraseña</label>
-            <input id="auth-password" type="password" name="password" required minLength={6} autoComplete={tab === 'login' ? 'current-password' : 'new-password'} placeholder="Mínimo 6 caracteres" className="w-full p-2.5 rounded-full border dark:bg-[#121815]" />
-          </div>
+            <form onSubmit={handleSubmit} className="space-y-3">
+              {mode === 'register' && (
+                <div className="space-y-1">
+                  <label className="block text-xs font-bold">Nombre</label>
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Tu nombre"
+                    required
+                    className="w-full rounded-xl border border-black/15 dark:border-white/15 bg-transparent px-3.5 py-2.5 text-xs sm:text-sm"
+                  />
+                </div>
+              )}
 
-          <button type="submit" disabled={submitting} className="w-full py-2.5 bg-[#184E3A] hover:bg-[#123D2D] disabled:opacity-60 text-white rounded-full font-bold text-xs mt-2 transition-colors">
-            {submitting ? 'Un momento...' : tab === 'login' ? 'Entrar a Mistletoe Cinema' : 'Crear mi Cuenta Navideña'}
-          </button>
-        </form>
+              <div className="space-y-1">
+                <label className="block text-xs font-bold">Correo electrónico</label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="correo@ejemplo.com"
+                  required
+                  className="w-full rounded-xl border border-black/15 dark:border-white/15 bg-transparent px-3.5 py-2.5 text-xs sm:text-sm"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-xs font-bold">Contraseña</label>
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Mínimo 6 caracteres"
+                    minLength={6}
+                    required
+                    className="w-full rounded-xl border border-black/15 dark:border-white/15 bg-transparent px-3.5 py-2.5 pr-10 text-xs sm:text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((s) => !s)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    aria-label="Mostrar u ocultar contraseña"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3 rounded-xl bg-[#9E2A2B] hover:bg-[#822021] text-white text-xs sm:text-sm font-bold transition-colors"
+              >
+                Entrar
+              </button>
+            </form>
+          </>
+        )}
       </div>
     </div>
   );
-}
+};

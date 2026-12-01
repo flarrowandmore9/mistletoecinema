@@ -148,8 +148,6 @@ const joinWithinLimit = (items: string[], separator: string, limit: number) => {
   return result;
 };
 
-const truncate = (value: string, limit: number) => (value.length > limit ? `${value.slice(0, limit - 1)}…` : value);
-
 const toMovieRow = (movie: TmdbDetailMovie, nowIso: string) => {
   const year = Number(movie.release_date.slice(0, 4));
   const upcoming = movie.release_date > nowIso.slice(0, 10);
@@ -162,16 +160,16 @@ const toMovieRow = (movie: TmdbDetailMovie, nowIso: string) => {
 
   return {
     tmdb_id: movie.id,
-    title_en: truncate(movie.original_title || movie.title, 200),
-    title_es: truncate(movie.title, 200),
+    title_en: movie.original_title || movie.title,
+    title_es: movie.title,
     platform: joinWithinLimit([...new Set(providers)], ' • ', PLATFORM_TEXT_LIMIT) || 'Sin plataforma confirmada',
     release_date: movie.release_date,
-    synopsis: truncate(movie.overview || 'Sinopsis no disponible.', 2000),
-    cast_list: joinWithinLimit(movie.credits?.cast.slice(0, 4).map((p) => p.name) ?? [], ', ', 500) || 'Reparto no disponible',
-    director: truncate(movie.credits?.crew.find((p) => p.job === 'Director')?.name || 'Director no especificado', 120),
+    synopsis: movie.overview || 'Sinopsis no disponible.',
+    cast_list: movie.credits?.cast.slice(0, 4).map((p) => p.name).join(', ') || 'Reparto no disponible',
+    director: movie.credits?.crew.find((p) => p.job === 'Director')?.name || 'Director no especificado',
     duration: movie.runtime ? `${Math.floor(movie.runtime / 60)}h ${movie.runtime % 60}m` : 'Duración no disponible',
     age_rating: certification,
-    genre: joinWithinLimit(movie.genres.map((g) => g.name), ' / ', 80) || 'Navideño',
+    genre: movie.genres.map((g) => g.name).join(' / ') || 'Navideño',
     category: upcoming ? 'Próximos Estrenos 2026' : year < 2010 ? 'Clásicos' : 'Recientes',
     poster_url: `${POSTER_BASE}${movie.poster_path}`,
     imdb_score: movie.vote_count > 0 ? movie.vote_average : null,
